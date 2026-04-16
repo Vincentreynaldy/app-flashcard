@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flashcard & Writing Lab</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #64748b;
+            --accent: #f59e0b;
+            --bg: #f1f5f9;
+            --text: #1e293b;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Navbar dan styles lainnya sama seperti sebelumnya */
+        .navbar {
+            display: flex;
+            width: 100%;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 18px;
+            border: none;
+            background: none;
+            font-weight: bold;
+            cursor: pointer;
+            color: var(--secondary);
+            border-bottom: 4px solid transparent;
+            transition: 0.3s;
+            font-size: 1rem;
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom: 4px solid var(--primary);
+        }
+
+        .container {
+            width: 95%;
+            max-width: 500px;
+            padding: 20px;
+            display: none;
+            box-sizing: border-box;
+        }
+
+        .container.active {
+            display: block;
+        }
+
+        /* Flashcard styles (sama) */
+        .card-container {
+            perspective: 1000px;
+            height: 250px;
+            margin: 20px 0;
+        }
+
+        .card {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+
+        .card.flipped { transform: rotateY(180deg); }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 25px;
+            border-radius: 20px;
+            font-size: 1.6rem;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+
+        .card-front { background: white; border: 2px solid #e2e8f0; color: var(--text); }
+        .card-back { background: var(--primary); color: white; transform: rotateY(180deg); }
+
+        /* WRITING LAB - FIXED */
+        #canvas-wrapper {
+            background: white;
+            border: 3px solid var(--secondary);
+            border-radius: 15px;
+            margin: 15px 0;
+            overflow: hidden;
+            touch-action: none;
+            position: relative;
+        }
+
+        #drawing-canvas {
+            display: block;
+            background: #fff;
+            cursor: crosshair;
+            width: 100% !important;
+            height: 350px !important;
+            border-radius: 12px;
+        }
+
+        /* UI Elements */
+        .input-group {
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-family: inherit;
+        }
+
+        button {
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.9rem;
+            transition: 0.2s;
+            width: 100%;
+        }
+
+        .btn-main { background: var(--primary); color: white; }
+        .btn-alt { background: var(--accent); color: white; margin-top: 8px; }
+        .btn-del { background: #fee2e2; color: #ef4444; padding: 8px 12px; width: auto; margin-left: 10px; }
+
+        .tools {
+            display: flex;
+            gap: 8px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+
+        .tool-btn {
+            padding: 10px 14px;
+            background: #f1f5f9;
+            color: var(--text);
+            border: 1px solid #e2e8f0;
+            font-size: 0.85rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .tool-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        h2 { margin-top: 0; color: var(--primary); }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <button class="tab-btn active" onclick="switchTab('flashcard')">📚 Flashcard</button>
+        <button class="tab-btn" onclick="switchTab('writing')">✍️ Writing Lab</button>
+    </nav>
+
+    <!-- Flashcard Container (sama seperti sebelumnya) -->
+    <div id="flashcard-container" class="container active">
+        <div class="input-group">
+            <h2>📝 Buat Flashcard</h2>
+            <input type="text" id="front-text" placeholder="Pertanyaan/term...">
+            <input type="text" id="back-text" placeholder="Jawaban/definisi...">
+            <button class="btn-main" onclick="addCard()">➕ Tambah Flashcard</button>
+        </div>
+        <div id="card-list"></div>
+        <div id="current-card" class="card-container" style="display: none;">
+            <div class="card" onclick="flipCard()">
+                <div class="card-front" id="display-front">Klik untuk flip!</div>
+                <div class="card-back" id="display-back"></div>
+            </div>
+            <button class="btn-main" onclick="showRandomCard()">🎲 Kartu Acak</button>
+        </div>
+    </div>
+
+    <!-- Writing Lab Container - FIXED -->
+    <div id="writing-container" class="container">
+        <div class="input-group">
+            <h2>✍️ Writing Lab</h2>
+            <p style="color: var(--secondary); font-size: 0.9rem;">
+                Gambar, tulis catatan, dan simpan hasilnya!
+            </p>
+            
+            <!-- Tools -->
+            <div class="tools">
+                <button class="tool-btn active" id="clear-btn" onclick="clearCanvas()">🗑️ Hapus</button>
+                <button class="tool-btn" id="small-brush" onclick="changeBrushSize(5)">🖌️ Kecil</button>
+                <button class="tool-btn active" id="med-brush" onclick="changeBrushSize(12)">🖌️ Sedang</button>
+                <button class="tool-btn" id="large-brush" onclick="changeBrushSize(20)">🖌️ Besar</button>
+                <button class="tool-btn active" id="black-color" onclick="changeColor('black')">⚫ Hitam</button>
+                <button class="tool-btn" id="blue-color" onclick="changeColor('#2563eb')">🔵 Biru</button>
+                <button class="tool-btn" id="red-color" onclick="changeColor('#ef4444')">🔴 Merah</button>
+            </div>
+
+            <!-- Canvas -->
+            <div id="canvas-wrapper">
+                <canvas id="drawing-canvas"></canvas>
+            </div>
+
+            <!-- Notes -->
+            <textarea id="notes" placeholder="Catatan tambahan (opsional)..."></textarea>
+            
+            <button class="btn-main" onclick="saveDrawing()">💾 Simpan Gambar + Notes</button>
+        </div>
+    </div>
+
+    <script>
+        // Tab switching
+        function switchTab(tabName) {
+            document.querySelectorAll('.container').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabName + '-container').classList.add('active');
+            event.target.classList.add('active');
+            
+            // Re-init canvas jika writing lab
+            if (tabName === 'writing') {
+                initCanvas();
+            }
+        }
+
+        // FLASHCARD (sama seperti sebelumnya - singkat)
+        let flashcards = [];
+        function addCard() {
+            const front = document.getElementById('front-text').value.trim();
+            const back = document.getElementById('back-text').value.trim();
+            if (front && back) {
+                flashcards.push({ front, back });
+                document.getElementById('front-text').value = '';
+                document.getElementById('back-text').value = '';
+                renderCardList();
+                showCardSection();
+            }
+        }
+        function renderCardList() {
+            const cardList = document.getElementById('card-list');
+            cardList.innerHTML = flashcards.map((card, i) => 
+                `<div class="card-item">
+                    <span>${card.front.substring(0, 30)}${card.front.length > 30 ? '...' : ''}</span>
+                    <button class="btn-del" onclick="deleteCard(${i})">🗑️</button>
+                </div>`
+            ).join('');
+        }
+        function showRandomCard() {
+            if (flashcards.length) {
+                const card = flashcards[Math.floor(Math.random() * flashcards.length)];
+                document.getElementById('display-front').textContent = card.front;
+                document.getElementById('display-back').textContent = card.back;
+                document.querySelector('.card').classList.remove('flipped');
+            }
+        }
+        function flipCard() { document.querySelector('.card').classList.toggle('flipped'); }
+        function deleteCard(i) {
+            flashcards.splice(i, 1);
+            renderCardList();
+            if (!flashcards.length) document.getElementById('current-card').style.display = 'none';
+        }
+        function showCardSection() { document.getElementById('current-card').style.display = 'block'; }
+
+        // === WRITING LAB - FULLY FIXED ===
+        const canvas = document.getElementById('drawing-canvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+        let brushSize = 12;
+        let currentColor = 'black';
+
+        function initCanvas() {
+            // Set canvas size properly
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            clearCanvas();
+        }
+
+        // Mouse events
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+
+        // Touch events - FIXED
+        canvas.addEventListener('touchstart', handleStart, { passive: false });
+        canvas.addEventListener('touchmove', handleMove, { passive: false });
+        canvas.addEventListener('touchend', stopDrawing, { passive: false });
+
+        function getPointerXY(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+            const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+            return {
+                x: (clientX - rect.left) * (canvas.width / rect.width),
+                y: (clientY - rect.top) * (canvas.height / rect.height)
+            };
+        }
+
+        function startDrawing(e) {
+            e.preventDefault();
+            isDrawing = true;
+            const pos = getPointerXY(e);
+            lastX = pos.x;
+            lastY = pos.y;
+        }
+
+        function handleStart(e) {
+            e.preventDefault();
+            startDrawing(e.touches[0]);
+        }
+
+        function handleMove(e) {
+            e.preventDefault();
+            draw(e.touches[0]);
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            
+            const pos = getPointerXY(e);
+            ctx.strokeStyle = currentColor;
+            ctx.lineWidth = brushSize;
+            
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+            
+            lastX = pos.x;
+            lastY = pos.y;
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        // Tools
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function changeBrushSize(size) {
+            brushSize = size;
+            // Update active button
+            document.querySelectorAll('[id$="-brush"]').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(size === 5 ? 'small-brush' : size === 12 ? 'med-brush' : 'large-brush').classList.add('active');
+        }
+
+        function changeColor(color) {
+            currentColor = color;
+            document.querySelectorAll('[id$="-color"]').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(color === 'black' ? 'black-color' : color === '#2563eb' ? 'blue-color' : 'red-color').classList.add('active');
+        }
+
+        function saveDrawing() {
+            const link = document.createElement('a');
+            link.download = 'my-drawing.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+
+            const notes = document.getElementById('notes').value;
+            if (notes.trim()) {
+                const notesBlob = new Blob([notes], { type: 'text/plain;charset=utf-8' });
+                const notesLink = document.createElement('a');
+                notesLink.download = 'my-notes.txt';
+                notesLink.href = URL.createObjectURL(notesBlob);
+                notesLink.click();
+            }
+            
+            alert('✅ Gambar dan notes berhasil disimpan!');
+        }
+
+        // Initialize on load
+        window.addEventListener('load', () => {
+            initCanvas();
+            window.addEventListener('resize', initCanvas);
+        });
+    </script>
+</body>
+</html>
